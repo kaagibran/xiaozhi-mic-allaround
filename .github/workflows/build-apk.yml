@@ -40,7 +40,10 @@ jobs:
         run: flutter pub get
 
       - name: Build release APK
-        run: flutter build apk --release --android-skip-build-dependency-validation
+        run: |
+          sed -i 's/compileSdkVersion 33/compileSdkVersion 36/' ~/.pub-cache/hosted/pub.dev/opus_flutter_android-*/android/build.gradle
+          grep -n "compileSdkVersion" ~/.pub-cache/hosted/pub.dev/opus_flutter_android-*/android/build.gradle
+          flutter build apk --release --android-skip-build-dependency-validation
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
