@@ -31,7 +31,7 @@ class McpHandler {
     final dynamic rpcId = payload['id'];
     final String method = (payload['method'] as String?) ?? '';
     final Map<String, dynamic> params =
-        (params['params'] as Map<String, dynamic>?) ?? {};
+        (payload['params'] as Map<String, dynamic>?) ?? {};
 
     if (null == rpcId) {
       return null;
