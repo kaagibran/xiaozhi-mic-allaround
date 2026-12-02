@@ -18,6 +18,7 @@ jobs:
         run: |
           git clone --depth 1 --branch 'v1.0.0+3' https://github.com/liu731/xiaozhi.git /tmp/upstream
           cp -r /tmp/upstream/android/app/src/main/res/. android/app/src/main/res/
+          mkdir -p assets
           cp /tmp/upstream/assets/icon.png assets/icon.png
           cp -r /tmp/upstream/ios/Runner/Assets.xcassets/. ios/Runner/Assets.xcassets/
           curl -sL -o android/gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.10.2/gradle/wrapper/gradle-wrapper.jar
