@@ -50,6 +50,10 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
   bool _isOnCall = false;
 
+  // Report a speaker/player failure in the chat only once, so a broken
+  // player is visible instead of failing silently.
+  bool _audioPlayerErrorReported = false;
+
   final McpHandler _mcpHandler = McpHandler();
 
   @override
@@ -124,27 +128,53 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
                 _isOnCall) {
               add(ChatStartListenEvent());
             }
-          } else if (data is Uint8List) {
-            if (false == _audioPlayer!.isOpen()) {
-              await _audioPlayer!.openPlayer();
-            }
+          } else if (data is List<int>) {
+            // Binary Opus frames from the server. Accept plain List<int>
+            // too: on some runtimes the frames do not arrive as
+            // Uint8List, and the old `is Uint8List` check silently
+            // dropped every audio frame (replies showed as text, but
+            // no voice ever played).
+            final Uint8List opusBytes =
+                data is Uint8List ? data : Uint8List.fromList(data);
+            final Uint8List? pcmBytes = await CommonUtils.opusToPcm(
+              opusData: opusBytes,
+              sampleRate: _audioSampleRate,
+              channels: _audioChannels,
+            );
+            if (null != pcmBytes) {
+              try {
+                if (false == _audioPlayer!.isOpen()) {
+                  await _audioPlayer!.openPlayer();
+                }
 
-            if (_audioPlayer!.isPlaying) {
-              _audioPlayer!.uint8ListSink!.add(
-                (await CommonUtils.opusToPcm(
-                  opusData: data,
-                  sampleRate: _audioSampleRate,
-                  channels: _audioChannels,
-                ))!,
-              );
-            } else {
-              await _audioPlayer!.startPlayerFromStream(
-                codec: Codec.pcm16,
-                interleaved: false,
-                numChannels: _audioChannels,
-                sampleRate: _audioSampleRate,
-                bufferSize: 1024,
-              );
+                if (_audioPlayer!.isPlaying) {
+                  _audioPlayer!.uint8ListSink!.add(pcmBytes);
+                } else {
+                  await _audioPlayer!.startPlayerFromStream(
+                    codec: Codec.pcm16,
+                    interleaved: false,
+                    numChannels: _audioChannels,
+                    sampleRate: _audioSampleRate,
+                    bufferSize: 1024,
+                  );
+                  // Feed the first frame too — the old code dropped it.
+                  _audioPlayer!.uint8ListSink!.add(pcmBytes);
+                }
+              } catch (e) {
+                if (!_audioPlayerErrorReported) {
+                  _audioPlayerErrorReported = true;
+                  add(
+                    ChatOnMessageEvent(
+                      message: StorageMessage(
+                        id: Uuid().v4(),
+                        text: 'Speaker error: $e',
+                        sendByMe: false,
+                        createdAt: DateTime.now(),
+                      ),
+                    ),
+                  );
+                }
+              }
             }
           }
         } catch (e, s) {
@@ -270,7 +300,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
               audioSource: AndroidAudioSource.camcorder,
             ),
             echoCancel: true,
-            noiseSuppress: true,
+            // Noise suppression muffles the top (secondary) mic —
+            // leave it off so speech stays clearer.
+            noiseSuppress: false,
             numChannels: _audioChannels,
             sampleRate: _audioSampleRate,
           ),
