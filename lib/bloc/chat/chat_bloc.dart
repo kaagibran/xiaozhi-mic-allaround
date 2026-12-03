@@ -239,6 +239,13 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           }
         }
 
+        // CAMCORDER audio source (top mic) needs CAMERA permission at
+        // runtime on Android — without it the recorder fails to start
+        // and hold-to-talk silently does nothing.
+        if (!await Permission.camera.isGranted) {
+          await Permission.camera.request();
+        }
+
         if (null == _websocketStreamSubscription) {
           _initWebsocketListener();
         }
