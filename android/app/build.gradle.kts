@@ -33,6 +33,16 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    // AGP 9.3.1's lint crashes on JDK 17 (NoSuchMethodError:
+    // List.removeLast(), a Java 21 API) while analyzing a third-party
+    // plugin file (image_picker_android ExifDataCopier.java) — not our
+    // code. Lint is a code-quality check, not needed for a working APK,
+    // so skip it on release builds instead of upgrading the whole CI
+    // toolchain to JDK 21.
+    lint {
+        checkReleaseBuilds = false
+    }
 }
 
 flutter {
