@@ -150,13 +150,17 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
                 if (_audioPlayer!.isPlaying) {
                   _audioPlayer!.uint8ListSink!.add(pcmBytes);
                 } else {
-                  await _audioPlayer!.startPlayerFromStream(
-                    codec: Codec.pcm16,
-                    interleaved: false,
-                    numChannels: _audioChannels,
-                    sampleRate: _audioSampleRate,
-                    bufferSize: 1024,
-                  );
+                  try {
+                    await _startTtsPlayer();
+                  } catch (_) {
+                    // A failed start can leave the native player
+                    // half-initialized ("Player is already initialized"
+                    // on the next try) — reset it and try once more.
+                    try {
+                      await _audioPlayer!.stopPlayer();
+                    } catch (_) {}
+                    await _startTtsPlayer();
+                  }
                   // Feed the first frame too — the old code dropped it.
                   _audioPlayer!.uint8ListSink!.add(pcmBytes);
                 }
@@ -191,6 +195,18 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           _websocketStreamSubscription = null;
         }
       },
+    );
+  }
+
+  Future<void> _startTtsPlayer() async {
+    await _audioPlayer!.startPlayerFromStream(
+      codec: Codec.pcm16,
+      interleaved: false,
+      numChannels: _audioChannels,
+      sampleRate: _audioSampleRate,
+      // 1024 was below the documented default (8192) and can make
+      // AudioTrack creation fail on some devices ("startPlayer() error").
+      bufferSize: 8192,
     );
   }
 
